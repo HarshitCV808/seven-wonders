@@ -31,7 +31,6 @@ C.fog_fragment = `#ifdef USE_FOG
 #endif`;
 
 /* ---------- Tileable procedural detail maps: RG = slope, B = height (cavity), A = tint ---------- */
-const S = 1024;
 function cells(u, v, n, seed = 0, sq = 1) {
   const x = u * n, y = v * n, xi = Math.floor(x), yi = Math.floor(y);
   let d1 = 9, d2 = 9, id = 0;
@@ -62,12 +61,17 @@ const RECIPES = {
   turf(u, v) { const n = fbm(u * 8, v * 8, 4, 8), s = fbm(u * 64, v * 64, 3, 64); return [s, n * 0.6 + s * 0.4]; },
   plaster(u, v) { const n = fbm(u * 8, v * 8, 6, 8), f = fbm(u * 48, v * 48, 3, 48); return [0.6 + n * 0.25 + f * 0.15, n]; },
   mosaic(u, v) { const [e, id] = cells(u, v, 40, 6), n = fbm(u * 4, v * 4, 4, 4); return [smooth(0, 0.18, e) * 0.5 + 0.5, id * 0.5 + n * 0.5]; },
-  grain(u, v) { const n = fbm(u * 40, v * 40, 4, 40), [e, id] = cells(u, v, 72, 3), p = id > 0.8 ? smooth(0.1, 0.7, e) : 0, m = fbm(u * 6, v * 6, 3, 6, 9); return [0.5 + (n - 0.5) * 1.5 - p * 0.45 * smooth(0.4, 0.6, m) + (hash(Math.floor(u * S), Math.floor(v * S), 2) - 0.5) * 0.12, n]; },
+  grain(u, v) { const n = fbm(u * 40, v * 40, 4, 40), [e, id] = cells(u, v, 72, 3), p = id > 0.8 ? smooth(0.1, 0.7, e) : 0, m = fbm(u * 6, v * 6, 3, 6, 9); return [0.5 + (n - 0.5) * 1.5 - p * 0.45 * smooth(0.4, 0.6, m) + (hash(Math.floor(u * 1024), Math.floor(v * 1024), 2) - 0.5) * 0.12, n]; },
+  // for small objects held up close; v runs along the piece
+  vein(u, v) { const w = fbm(u * 4, v * 4, 5, 4), t = (k, s) => (1 - Math.abs(noise(u * k + w * 4, v * k + w * 4, 0, s) * 2 - 1)) ** 16, f = fbm(u * 32, v * 32, 3, 32), k = Math.min(1, 10 * Math.min(u, 1 - u, v, 1 - v)); return [0.5 + (f - 0.5) * 0.7, clamp(0.35 + w * 0.5 - (0.55 * t(5, 3) + 0.3 * t(9, 8)) * k)]; },
+  wood(u, v) { const s = Math.sin(v * 6.2832) * 0.6 + Math.sin(v * 12.566 + 1) * 0.25, x = u * 24 + s, a = noise(x, 3.5, 24, 1), b = noise(x * 3, 7.5, 72, 2), p = noise(u * 96 + s, v * 8, 0, 4) * Math.min(1, 10 * Math.min(u, 1 - u, v, 1 - v)); return [0.25 + a * 0.3 + b * 0.35 - (p > 0.78 ? 0.25 : 0), clamp(a * 0.55 + b * 0.45)]; },
+  hammer(u, v) { const [e, id] = cells(u, v, 13, 5), n = fbm(u * 24, v * 24, 4, 24); return [0.25 + smooth(0, 0.6, e) * 0.45 + n * 0.3, id * 0.3 + n * 0.7]; },
+  fibre(u, v) { const a = noise((u + v) * 40, 1.5, 40, 1), b = noise((u + v) * 88, (u - v) * 8, 88, 2), c = noise(u * 16, v * 16, 16, 3); return [a * 0.4 + b * 0.6, clamp(b * 0.6 + c * 0.4)]; },
   thatch(u, v) { const n = fbm(u * 64, v * 4, 4, 0, 5), k = Math.min(1, 8 * Math.min(u, 1 - u, v, 1 - v)); const g = fbm(u * 32, v * 32, 3, 32); return [n * k + g * (1 - k), n * k + g * (1 - k)]; },
 };
 const patterns = new Map();
-export function pattern(name) {
-  if (patterns.has(name)) return patterns.get(name);
+export function pattern(name, S = 1024) {
+  if (patterns.has(name + S)) return patterns.get(name + S);
   const f = RECIPES[name], h = new Float32Array(S * S), out = new Uint8Array(S * S * 4);
   for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i++) { const [a, t] = f(x / S, y / S); h[i] = a; out[i * 4 + 3] = clamp(t) * 255; }
   for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i++) {
@@ -80,7 +84,7 @@ export function pattern(name) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
-  patterns.set(name, t);
+  patterns.set(name + S, t);
   return t;
 }
 

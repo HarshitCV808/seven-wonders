@@ -13,15 +13,17 @@
       const r = new THREE.WebGLRenderer({ canvas: document.querySelector('canvas'), antialias: true }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, 0.1, 10), all = [];
       r.toneMapping = THREE.ACESFilmicToneMapping; r.setPixelRatio(devicePixelRatio); scene.background = new THREE.Color('#d3dbd5'); scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.5;
       const sun = new THREE.DirectionalLight('#fff3e0', 2.2); sun.position.set(-1.5, 2.2, 2.4); scene.add(sun); cam.position.set(0, -0.05, 2.1);
-      for (const s of SITES) s.relics.forEach((_, i) => {
+      const q = new URLSearchParams(location.search), one = q.get('site'); // ?site=taj shows one site's three, large
+      if (one) Object.assign(document.querySelector('ol').style, { gridTemplate: '1fr / repeat(3, 1fr)', gridAutoFlow: 'row' });
+      for (const s of SITES) if (!one || s.id === one) s.relics.forEach((_, i) => {
         const m = makeRelic(s.id, i); let tris = 0; m.traverse((o) => { if (o.isMesh) tris += o.geometry.attributes.position.count / 3; }); m.visible = false; scene.add(m); all.push(m);
         document.querySelector('ol').insertAdjacentHTML('beforeend', `<li>${relicName(s.id, i)}<small>${s.id} ${i}, ${tris} triangles</small></li>`);
       });
-      const still = new URLSearchParams(location.search).get('turn'); // ?turn=0.5 freezes them at that angle
+      const still = q.get('turn'); // ?turn=0.5 freezes them at that angle
       r.setScissorTest(true);
       r.setAnimationLoop((t) => {
-        const w = innerWidth / 7, h = innerHeight / 3; r.setSize(innerWidth, innerHeight, false); cam.aspect = w / h; cam.updateProjectionMatrix();
-        all.forEach((m, n) => { const x = Math.floor(n / 3) * w, y = (2 - (n % 3)) * h; r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); m.visible = true; m.rotation.y = still === null ? t / 1600 - 0.35 : +still; r.render(scene, cam); m.visible = false; });
+        const w = Math.ceil(innerWidth / (one ? 3 : 7)), h = Math.ceil(innerHeight / (one ? 1 : 3)); r.setSize(innerWidth, innerHeight, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+        all.forEach((m, n) => { const x = (one ? n : Math.floor(n / 3)) * w, y = one ? 0 : (2 - (n % 3)) * h; r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); m.visible = true; m.rotation.y = still === null ? t / 1600 - 0.35 : +still; r.render(scene, cam); m.visible = false; });
       });
     </script>
   </body>

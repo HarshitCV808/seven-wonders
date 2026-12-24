@@ -201,6 +201,7 @@ function tick(now) {
   }
   look(); pipe.render(world.scene, cam);
 }
+if (!matchMedia('(any-pointer: fine)').matches) $('#map header p').textContent = 'You can look around the map here, but walking the sites needs a computer with a keyboard and mouse.';
 quality(low); drawMap(); requestAnimationFrame(tick);
 if (import.meta.env.DEV) window.wonders = { me, cam, renderer, get world() { return world; }, go: (id) => travel(SITES.find((s) => s.id === id)), scale: () => scale, render: () => { look(); pipe.render(world.scene, cam); },
   stand(x, z, yaw, pitch = 0, y = 1e4) { me.p.set(x, world.ground(x, z, y), z); me.eye = me.p.y + EYE; me.yaw = yaw; me.pitch = pitch; },
