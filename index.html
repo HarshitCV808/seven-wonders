@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Seven Wonders</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='none' stroke='%23a2442f' stroke-width='3'/><path d='M8 22h16M10 22V13l6-4 6 4v9' fill='none' stroke='%23a2442f' stroke-width='2.5'/></svg>" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="view" aria-label="3D view"></canvas>
+
+    <main id="map">
+      <header>
+        <h1>Seven Wonders</h1>
+        <p>Pick a place on the map. Each one hides three relics. Find them all and your passport gets its stamp.</p>
+        <button id="reset" hidden>Clear passport</button>
+      </header>
+      <svg id="world" viewBox="38 24 300 124" role="group" aria-label="World map"></svg>
+      <ol id="passport"></ol>
+    </main>
+
+    <div id="hud" hidden>
+      <div id="where"><strong></strong><span></span></div>
+      <div id="count" role="status"></div>
+      <p id="clue"></p>
+      <p id="prompt" hidden><kbd>E</kbd> Pick up relic</p>
+      <i id="dot"></i>
+    </div>
+
+    <aside id="fact" hidden aria-live="polite"><h2></h2><p></p><button>Keep exploring <kbd>E</kbd></button></aside>
+
+    <div id="pause" hidden role="dialog" aria-modal="true" aria-labelledby="pt">
+      <h2 id="pt"></h2>
+      <dl>
+        <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk</dd></div>
+        <div><dt>Mouse</dt><dd>Look around</dd></div>
+        <div><dt><kbd>Shift</kbd></dt><dd>Run</dd></div>
+        <div><dt><kbd>Space</kbd></dt><dd>Jump</dd></div>
+        <div><dt><kbd>E</kbd></dt><dd>Pick up a relic</dd></div>
+        <div><dt><kbd>M</kbd></dt><dd>Sound on or off</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
+      </dl>
+      <button id="go"></button><button id="home">Back to the map</button>
+    </div>
+
+    <div id="load" hidden><p></p></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
