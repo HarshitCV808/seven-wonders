@@ -1,5 +1,7 @@
 # Seven Wonders
 
+**Play it:** https://seven-wonders-mocha.vercel.app
+
 Walk around the New Seven Wonders of the World in your browser. Each site hides three relics; follow the clues, pick them up, turn them in your hands, and collect a passport stamp when you have all three.
 
 ![The Taj Mahal reflected in its pool at early morning](docs/taj.jpg)
