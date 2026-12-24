@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import { SITES } from './sites/index.js';
-import { World, EYE } from './world.js';
+import { World, EYE, JUMP } from './world.js';
 import { makePipeline, makeSky, shared } from './shading.js';
 import { LAND } from './land.js';
+import { makeRelic, relicName, rim } from './relics.js';
+import { makeStage } from './stage.js';
+import { loadModels } from './models.js';
 import { startSound, toggleSound, quiet, step, chime } from './sound.js';
 
 const $ = (s) => document.querySelector(s);
@@ -24,9 +27,19 @@ function drawMap(fresh) {
     + SITES.map((s) => { const [x, y] = xy(s), [dx, dy] = LABEL[s.id]; return `<g class="pin" data-id="${s.id}" style="--c:${s.ink}"><circle class="hit" cx="${x}" cy="${y}" r="7"/><circle cx="${x}" cy="${y}" r="2.4"/><text x="${x + dx}" y="${y + dy}" text-anchor="${dx < 0 ? 'end' : 'start'}">${esc(s.name)}</text></g>`; }).join('');
   $('#passport').innerHTML = SITES.map((s, i) => {
     const n = got(s).length;
-    return `<li><button data-id="${s.id}" style="--c:${s.ink};--r:${[-14, 9, -7, 12, -11, 6, -9][i]}deg"><b>${esc(s.name)}</b><small>${esc(s.place)}</small>${n === 3 ? `<span class="stamp${fresh === s.id ? ' new' : ''}">${esc(s.place.split(', ')[1])}<br>3 of 3</span>` : `<span class="n">${n} of 3 relics</span>`}</button></li>`;
+    return `<li><button data-id="${s.id}" style="--c:${s.ink};--r:${[-14, 9, -7, 12, -11, 6, -9][i]}deg"><b>${esc(s.name)}</b><small>${esc(s.place)}</small>${n === 3 ? `<span class="stamp${fresh === s.id ? ' new' : ''}">${esc(s.place.split(', ')[1])}<br>3 of 3</span>` : `<span class="n">${n} of 3 relics</span>`}<span class="finds">${s.relics.map((_, r) => `<img data-relic="${s.id} ${r}" alt="${got(s).includes(r) ? esc(relicName(s.id, r)) : 'Relic not found yet'}" width="44" height="44">`).join('')}</span></button></li>`;
   }).join('');
+  drawIcons();
   $('#reset').hidden = !Object.keys(found).length;
+}
+/* Relic icons: outline until found, in colour after. Drawn once each, a few milliseconds per frame, then kept. */
+const icons = new Map();
+async function drawIcons() {
+  for (const img of document.querySelectorAll('[data-relic]')) {
+    const k = img.dataset.relic, [id, i] = k.split(' ');
+    if (!icons.has(k)) { await frame(); if ($('#map').hidden || !img.isConnected) return; icons.set(k, stage.icon(makeRelic(id, +i))); }
+    img.src = (found[id] ?? []).includes(+i) ? icons.get(k).colour : icons.get(k).line;
+  }
 }
 const light = (e) => { const id = e.target.closest?.('[data-id]')?.dataset.id; for (const n of document.querySelectorAll('[data-id]')) n.classList.toggle('on', n.dataset.id === id); };
 $('#map').addEventListener('pointerover', light); $('#map').addEventListener('focusin', light);
@@ -43,10 +56,18 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
 const pipe = makePipeline(renderer), pmrem = new THREE.PMREMGenerator(renderer);
 const cam = new THREE.PerspectiveCamera(68, 1, 0.2, 14000); cam.rotation.order = 'YXZ'; cam.layers.enable(1);
-const sharpest = () => Math.min(devicePixelRatio, 2);
+const stage = makeStage(renderer, pmrem);
+let low = false; try { low = localStorage.getItem(`${KEY}-quality`) === 'low'; } catch { /* default to high */ }
+const sharpest = () => (low ? 1 : Math.min(devicePixelRatio, 2));
 let scale = sharpest();
 function resize() { renderer.setPixelRatio(scale); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); pipe.resize(); }
-addEventListener('resize', resize); resize();
+addEventListener('resize', resize);
+function quality(l) {
+  low = pipe.low = l; scale = sharpest(); resize(); frames = spent = before = 0; $('#quality').textContent = `Graphics: ${l ? 'Low' : 'High'}`; if (site) lit();
+  try { localStorage.setItem(`${KEY}-quality`, l ? 'low' : 'high'); } catch { /* private mode */ }
+}
+const lit = () => rim.value.set(low ? '#000' : site.ink).multiplyScalar(1.1); // high: ink-coloured edge light; low: only the sprite
+$('#quality').onclick = () => quality(!low);
 
 /* ---------- travelling ---------- */
 let site, world, relics = [], playing = false, busy = false;
@@ -57,7 +78,7 @@ async function travel(s) {
   if (busy) return; busy = true;
   $('#load p').textContent = `Travelling to ${s.place.split(', ')[1]}`; $('#load').hidden = false; $('#map').hidden = true;
   await frame(); await frame();
-  leave(); if (scale !== sharpest()) { scale = sharpest(); resize(); } site = s; world = new World();
+  leave(); if (scale !== sharpest()) { scale = sharpest(); resize(); } site = s; world = new World(await loadModels(s.models));
   const [az, el] = s.sun.map((d) => (d * Math.PI) / 180), k = s.sky, c = world.scene;
   shared.uSunDir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
   shared.uFogSun.value.set(k.fogSun); shared.uFogK.value = s.hazeK ?? 0; shared.uFogY.value = s.hazeY ?? 0;
@@ -76,18 +97,18 @@ async function travel(s) {
 
   relics = s.relics.map((r, i) => {
     const [x, z, y] = r.at, g = new THREE.Group(); g.position.set(x, world.ground(x, z, y ?? world.height(x, z)) + 0.75, z);
-    const gold = new THREE.MeshStandardMaterial({ color: '#e0a53a', metalness: 1, roughness: 0.28, emissive: '#5a3208', emissiveIntensity: 0.9 });
-    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.035, 40).rotateX(Math.PI / 2), gold), new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.028, 10, 40), gold), new THREE.Mesh(new THREE.OctahedronGeometry(0.09).scale(1, 1.4, 0.45), gold));
-    const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), color: '#ffc764', blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.55 })); h.scale.setScalar(1.3); g.add(h);
-    g.visible = !got(s).includes(i); c.add(g); return { ...r, i, g };
+    const model = makeRelic(s.id, i), h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), color: new THREE.Color(s.ink).lerp(new THREE.Color('#fff'), 0.25), blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.7 })); h.scale.setScalar(1.5); g.add(model, h);
+    if (!got(s).includes(i)) stage.show(model, $('#relic')); // warm up its shaders now, not at the moment of pickup
+    g.visible = !got(s).includes(i); c.add(g); return { ...r, i, g, model, h };
   });
+  lit();
   const [x, z, yaw] = s.spawn; me.p.set(x, world.ground(x, z, 1e4), z); Object.assign(me, { yaw, pitch: 0.04, vx: 0, vy: 0, vz: 0, eye: me.p.y + EYE, air: false });
   look(); await renderer.compileAsync(c, cam); pipe.render(c, cam);
   $('#where strong').textContent = s.name; $('#where span').textContent = `${s.place}. ${s.when}`; $('#pause h2').textContent = s.name;
   $('#fact').style.setProperty('--c', s.ink); $('#load').hidden = true; $('#hud').hidden = false; tally(); $('#go').textContent = 'Start exploring'; pause(); frames = spent = before = 0; busy = false;
 }
 function leave() {
-  if (!world) return;
+  if (!world) return; stage.clear();
   world.scene.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { if (o.isReflector) o.dispose(); m.dispose(); } o.isInstancedMesh && o.dispose(); o.shadow?.dispose?.(); });
   world.env.dispose(); world = null;
 }
@@ -104,32 +125,37 @@ function tally() {
   $('#count').textContent = `${n} of 3 relics`; $('#clue').textContent = next ? next.clue : 'Every relic found. Stay as long as you like, or press Esc to go back to the map.';
 }
 function play() {
-  startSound(); playing = true; $('#pause').hidden = true; $('#go').textContent = 'Keep exploring'; document.activeElement?.blur();
+  startSound(); playing = true; me.vx = me.vz = 0; $('#pause').hidden = true; $('#go').textContent = 'Keep exploring'; document.activeElement?.blur();
+  if (!card) grab();
+}
+function grab() {
   canvas.requestPointerLock?.()?.catch?.(() => {}); // refused (e.g. in an embed)? dragging still looks around
 }
 function pause() { playing = false; keys.clear(); drag = false; $('#pause').hidden = false; $('#go').focus(); quiet(true); }
 function take() {
-  if (card) { card = false; $('#fact').hidden = true; return; }
+  if (card) { card = false; $('#fact').hidden = true; stage.clear(); grab(); return; }
   if (!near) return;
-  found[site.id] = [...got(site), near.i]; save(); near.g.visible = false; chime(); card = true;
-  $('#fact h2').textContent = near.title; $('#fact p').textContent = near.text; $('#fact').hidden = false; near = null; $('#prompt').hidden = true; tally();
+  found[site.id] = [...got(site), near.i]; save(); near.g.visible = false; chime(); card = true; keys.clear(); drag = false; document.exitPointerLock?.(); // hand the cursor back so the relic can be turned
+  $('#fact h2').textContent = near.title; $('#fact p').textContent = near.text; $('#fact').hidden = false; $('#relic').setAttribute('aria-label', `${relicName(site.id, near.i)}. Drag, or use the arrow keys, to turn it.`); stage.show(near.model, $('#relic')); near = null; $('#prompt').hidden = true; tally();
 }
 $('#go').onclick = play; $('#fact button').onclick = take;
 $('#home').onclick = () => { const full = got(site).length === 3; $('#pause').hidden = $('#hud').hidden = $('#fact').hidden = true; card = false; drawMap(full && site.id); $('#map').hidden = false; leave(); };
-document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && playing) pause(); });
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && playing && !card) pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && playing) pause(); });
 addEventListener('blur', () => keys.clear());
-canvas.addEventListener('pointerdown', () => { if (!playing) return; drag = true; if (!document.pointerLockElement) canvas.requestPointerLock?.()?.catch?.(() => {}); });
+canvas.addEventListener('pointerdown', () => { if (!playing || card) return; drag = true; if (!document.pointerLockElement) grab(); });
 addEventListener('pointerup', () => { drag = false; });
 addEventListener('pointermove', (e) => {
-  if (!playing || !(document.pointerLockElement || drag)) return;
+  if (!playing || card || !(document.pointerLockElement || drag)) return;
   me.yaw -= e.movementX * 0.0021; me.pitch = THREE.MathUtils.clamp(me.pitch - e.movementY * 0.0021, -1.5, 1.5);
 });
 addEventListener('keydown', (e) => {
   if (!world || busy) return;
+  if (e.code === 'Escape' && !e.repeat && card && playing) { take(); return; }
   if (e.code === 'Escape' && !e.repeat) { if (playing) document.pointerLockElement ? document.exitPointerLock() : pause(); return; }
   if (!playing) return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (card && e.code.startsWith('Arrow')) { stage.turn({ ArrowLeft: -0.15, ArrowRight: 0.15 }[e.code] ?? 0, { ArrowUp: -0.15, ArrowDown: 0.15 }[e.code] ?? 0); return; }
   keys.add(e.code); if (e.repeat) return;
   if (e.code === 'KeyE') take(); if (e.code === 'KeyM') toggleSound();
 });
@@ -144,9 +170,9 @@ function walk(dt) {
   me.vx += (((-s * f + c * r) / l) * v - me.vx) * k; me.vz += (((-c * f - s * r) / l) * v - me.vz) * k;
   const x = me.p.x, z = me.p.z; if (Math.hypot(me.vx, me.vz) > 0.02) world.move(me.p, me.vx * dt, me.vz * dt);
   const went = Math.hypot(me.p.x - x, me.p.z - z), g = world.ground(me.p.x, me.p.z, me.p.y);
-  if (!me.air && down('Space')) { me.vy = 5; me.air = true; }
+  if (!me.air && down('Space')) { me.vy = JUMP; me.air = true; }
   if (!me.air && me.p.y - g > 0.7) me.air = true; // walked off an edge
-  if (me.air) { me.vy -= 14 * dt; me.p.y += me.vy * dt; if (me.p.y <= g && me.vy <= 0) { me.p.y = g; me.vy = 0; me.air = false; step(); } } else me.p.y = g;
+  if (me.air) { if (world.fall(me, dt)) { me.air = false; step(); } } else me.p.y = g; // fall() also stops a jump at the ceiling
   if (!me.air) { me.stride += went; if (me.stride > (run ? 2.3 : 1.45)) { me.stride = 0; step(); } }
   const bob = me.air ? 0 : Math.sin((me.stride / (run ? 2.3 : 1.45)) * Math.PI) * 0.035 * Math.min(1, went / dt / 4), to = me.p.y + EYE + bob;
   me.eye = me.air ? to : THREE.MathUtils.lerp(me.eye, to, 1 - Math.exp(-dt * 14));
@@ -167,14 +193,15 @@ function tick(now) {
   if (!world || busy) return;
   shared.uTime.value += dt; for (const t of world.ticks) t(dt);
   if (playing) {
-    walk(dt); near = null;
-    for (const r of relics) if (r.g.visible) { r.g.rotation.y += dt * 1.4; if (Math.hypot(r.g.position.x - me.p.x, r.g.position.z - me.p.z) < 2.3 && Math.abs(r.g.position.y - me.p.y) < 2.4) near = r; }
+    if (card) stage.draw(dt); else walk(dt); // the world waits while the card is open
+    near = null;
+    for (const r of relics) if (r.g.visible) { r.model.rotation.y += dt * 0.8; r.h.material.opacity = low ? 0.7 : 0.7 + Math.sin(shared.uTime.value * 2.2) * 0.2; if (Math.hypot(r.g.position.x - me.p.x, r.g.position.z - me.p.z) < 2.3 && Math.abs(r.g.position.y - me.p.y) < 2.4) near = r; }
     $('#prompt').hidden = !near || card;
     adapt(raw);
   }
   look(); pipe.render(world.scene, cam);
 }
-drawMap(); requestAnimationFrame(tick);
+quality(low); drawMap(); requestAnimationFrame(tick);
 if (import.meta.env.DEV) window.wonders = { me, cam, renderer, get world() { return world; }, go: (id) => travel(SITES.find((s) => s.id === id)), scale: () => scale, render: () => { look(); pipe.render(world.scene, cam); },
   stand(x, z, yaw, pitch = 0, y = 1e4) { me.p.set(x, world.ground(x, z, y), z); me.eye = me.p.y + EYE; me.yaw = yaw; me.pitch = pitch; },
   fly(x, y, z, yaw, pitch) { me.p.set(x, y - EYE, z); me.eye = y; me.yaw = yaw; me.pitch = pitch; } };

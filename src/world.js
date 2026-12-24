@@ -2,13 +2,15 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, noise, hash, fbm, clamp, lerp, smooth } from './noise.js';
 import { shared, groundMaterial } from './shading.js';
+import { ROCKS } from './models.js';
 
 const { cos, sin, PI, sqrt, abs, max, min, hypot } = Math;
-export const STEP = 0.65, EYE = 1.68, RADIUS = 0.38;
+export const STEP = 0.65, EYE = 1.68, RADIUS = 0.38, TALL = 1.75, JUMP = 5;
 
 /** Everything one site is made of: merged scenery, collision solids and walkable floors. Metres; +y up. */
 export class World {
-  constructor() {
+  constructor(models = {}) {
+    this.models = models; // scanned scenery by name; empty = draw everything in code
     this.scene = new THREE.Scene();
     this.parts = new Map(); this.solids = []; this.floors = []; this.ticks = [];
     this.f = { x: 0, y: 0, z: 0, r: 0 };
@@ -33,6 +35,11 @@ export class World {
   solid(w, h, d, x, y, z, ry = 0) {
     const [X, Z] = this.out(x, z), r = this.f.r + ry;
     this.solids.push({ x: X, z: Z, hw: w / 2, hd: d / 2, c: cos(r), s: sin(r), y0: this.f.y + y, y1: this.f.y + y + h, R: hypot(w, d) / 2 });
+  }
+  /* steps under a slope that falls from height ya at local z = za to yb at zb, on a base at y */
+  slope(w, x, y, za, ya, zb, yb) {
+    const n = Math.ceil(abs(zb - za)), d = (zb - za) / n;
+    for (let i = 0; i < n; i++) this.solid(w, max(lerp(ya, yb, i / n), lerp(ya, yb, (i + 1) / n)), abs(d), x, y, za + (i + 0.5) * d);
   }
   round(r, h, x, y, z) { const [X, Z] = this.out(x, z); this.solids.push({ x: X, z: Z, r, R: r, y0: this.f.y + y, y1: this.f.y + y + h }); }
 
@@ -100,7 +107,7 @@ export class World {
     this.grid = new Map();
     for (const s of this.solids) {
       const r = s.R + 1;
-      for (let i = Math.floor((s.x - r) / 8); i <= Math.floor((s.x + r) / 8); i++) for (let j = Math.floor((s.z - r) / 8); j <= Math.floor((s.z + r) / 8); j++) {
+      for (let i = Math.floor((s.x - r) / 2); i <= Math.floor((s.x + r) / 2); i++) for (let j = Math.floor((s.z - r) / 2); j <= Math.floor((s.z + r) / 2); j++) {
         const k = i * 4096 + j; this.grid.has(k) ? this.grid.get(k).push(s) : this.grid.set(k, [s]);
       }
     }
@@ -178,7 +185,31 @@ export class World {
       for (const m of [W, L]) { m.castShadow = m.receiveShadow = true; this.scene.add(m); }
     }
   }
-  rocks(mat, list, seed = 1) {
+  /* many copies of one scanned variant; list: { x, z, y, s, ry } */
+  copies({ parts }, list, tint, wall = false) {
+    const o = new THREE.Object3D();
+    for (const [g, m] of parts) {
+      const q = m.clone(), i = new THREE.InstancedMesh(g, q, list.length); if (tint) q.color.set(tint);
+      if (wall) { // keep the scan's light and dark, take the hue from the site's own stone
+        q.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.rgb *= clamp(.35 + dot(texture2D(map, vMapUv).rgb, vec3(.3, .6, .1)) * 3.2, .3, 1.5);'); }; q.customProgramCacheKey = () => 'scan';
+      } else if (q.alphaTest) q.color.multiplyScalar(1.7);
+      list.forEach((t, k) => { o.position.set(t.x, t.y, t.z); o.rotation.y = t.ry; o.scale.setScalar(t.s); o.updateMatrix(); i.setMatrixAt(k, o.matrix); });
+      i.castShadow = !q.transparent && !q.alphaTest; // leaves are thinner than a shadow texel and would only darken themselves
+      i.receiveShadow = true; i.userData.wall = wall; this.scene.add(i);
+    }
+  }
+  /* small undergrowth at life size, no colliders */
+  plants(name, list, tint) {
+    const V = this.models[name]; if (!V) return;
+    V.forEach((v, k) => { const set = list.filter((_, i) => i % V.length === k).map((t) => ({ ...t, y: this.height(t.x, t.z) - 0.03, ry: this.R() * 6.28 })); if (set.length) this.copies(v, set, tint); });
+  }
+  rocks(mat, list, seed = 1, tint = '#fff') {
+    const V = ROCKS.flatMap((n) => this.models[n] ?? []);
+    if (V.length) return V.forEach((v, k) => { // each scaled so its longer half-width is s
+      const set = list.filter((_, i) => i % V.length === k).map((t) => ({ x: t.x, z: t.z, y: (t.y ?? this.height(t.x, t.z)) - t.s * 0.12, s: (2 * t.s) / max(v.w, v.d), ry: this.R() * 6.28, r: t.s })); if (!set.length) return;
+      this.copies(v, set, tint, true);
+      for (const t of set) if (t.r > 0.6) this.solid(v.w * t.s * 0.94, v.h * t.s * 0.96, v.d * t.s * 0.94, t.x, t.y, t.z, t.ry);
+    });
     const ico = new THREE.IcosahedronGeometry(1, 7); ico.deleteAttribute('uv'); ico.deleteAttribute('normal'); // merged vertices shade smoothly
     const g = mergeVertices(ico), p = g.attributes.position, v = new THREE.Vector3();
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 0.62 + 0.7 * fbm(v.x * 1.3 + seed * 9 + v.z, v.y * 1.3 + v.z * 0.7 + 5, 4); p.setXYZ(i, v.x * k, v.y * k * 0.75, v.z * k); }
@@ -201,16 +232,29 @@ export class World {
   }
 
   /* ----- walking ----- */
-  near(x, z) { return this.grid.get(Math.floor(x / 8) * 4096 + Math.floor(z / 8)) ?? []; }
+  near(x, z) { return this.grid.get(Math.floor(x / 2) * 4096 + Math.floor(z / 2)) ?? []; }
   ground(x, z, y) {
     let g = this.height(x, z);
     for (const f of this.floors) { const h = f(x, z); if (h <= y + STEP && h > g) g = h; }
     for (const s of this.near(x, z)) {
       if (s.y1 > y + STEP || s.y1 <= g) continue;
-      const dx = x - s.x, dz = z - s.z;
-      if (s.r ? dx * dx + dz * dz < s.r * s.r : abs(dx * s.c - dz * s.s) < s.hw && abs(dx * s.s + dz * s.c) < s.hd) g = s.y1;
+      if (inside(s, x, z, 0.002)) g = s.y1; // the hair of overlap closes the crack between neighbouring solids
     }
     return g;
+  }
+  /* underside of the lowest solid above a player whose feet are at y */
+  ceiling(x, z, y) {
+    let c = Infinity; for (const s of this.near(x, z)) if (s.y0 >= y + TALL - 0.01 && s.y0 < c && inside(s, x, z, RADIUS - 0.08)) c = s.y0;
+    return c;
+  }
+  /* One airborne step for m = { p, vy }; returns true on landing. */
+  fall(m, dt) {
+    const p = m.p; m.vy -= 14 * dt;
+    const top = m.vy > 0 ? this.ceiling(p.x, p.z, p.y) - TALL : Infinity, g = this.ground(p.x, p.z, p.y);
+    const y = p.y; p.y += m.vy * dt; if (p.y > top || (m.vy > 0 && !this.allowed(p.x, p.z, p.y))) { p.y = min(top, y); m.vy = 0; }
+    this.try(p, 0, 0); // dropping off a ledge: ease the body clear of its side
+    if (p.y > g || m.vy > 0) return false;
+    p.y = g; m.vy = 0; return true;
   }
   /* Slides p by (dx, dz); returns true if anything got in the way. */
   move(p, dx, dz) {
@@ -220,20 +264,24 @@ export class World {
   }
   try(p, dx, dz) {
     let x = p.x + dx, z = p.z + dz;
-    for (let k = 0; k < 2; k++) for (const s of this.near(x, z)) {
-      if (s.y1 <= p.y + STEP || s.y0 >= p.y + 1.75) continue;
-      const ex = x - s.x, ez = z - s.z;
-      if (s.r) { const d = hypot(ex, ez), m = s.r + RADIUS; if (d < m && d > 1e-4) { x = s.x + (ex / d) * m; z = s.z + (ez / d) * m; } continue; }
-      const lx = ex * s.c - ez * s.s, lz = ex * s.s + ez * s.c, px = s.hw + RADIUS - abs(lx), pz = s.hd + RADIUS - abs(lz);
-      if (px <= 0 || pz <= 0) continue;
-      const ox = px < pz ? (lx < 0 ? -px : px) : 0, oz = px < pz ? 0 : lz < 0 ? -pz : pz;
-      x += ox * s.c + oz * s.s; z += -ox * s.s + oz * s.c;
+    for (let k = 0; k < 5; k++) { // clear the deepest overlap first: neighbouring blocks of one wall must not pass the player along between them
+      let deep = 1e-4, mx = 0, mz = 0;
+      for (const s of this.near(x, z)) {
+        if (s.y1 <= p.y + STEP || s.y0 >= p.y + TALL) continue;
+        const ex = x - s.x, ez = z - s.z;
+        if (s.r) { const d = hypot(ex, ez), m = s.r + RADIUS - d; if (m > deep && d > 1e-4) { deep = m; mx = (ex / d) * m; mz = (ez / d) * m; } continue; }
+        const lx = ex * s.c - ez * s.s, lz = ex * s.s + ez * s.c, px = s.hw + RADIUS - abs(lx), pz = s.hd + RADIUS - abs(lz);
+        if (min(px, pz) <= deep) continue;
+        const ox = px < pz ? (lx < 0 ? -px : px) : 0, oz = px < pz ? 0 : lz < 0 ? -pz : pz;
+        deep = min(px, pz); mx = ox * s.c + oz * s.s; mz = -ox * s.s + oz * s.c;
+      }
+      if (deep <= 1e-4) break; x += mx; z += mz;
     }
-    const d = hypot(x - p.x, z - p.z); if (d < 1e-5) return false;
+    const d = hypot(x - p.x, z - p.z); if (d < 1e-5 || d > hypot(dx, dz) + RADIUS + 0.1) return false; // never thrown further than one body width
     if (!this.allowed(x, z, p.y)) return false;
     const g = this.ground(x, z, p.y); if (g > p.y + STEP) return false;
     const h = this.height(x, z); if (h >= g - 0.01 && h > p.y && (h - this.height(p.x, p.z)) / d > 1.4) return false;
-    if (this.near(x, z).some((s) => s.y1 > p.y + STEP && s.y0 < p.y + 1.75 && inside(s, x, z, RADIUS - 0.08))) return false; // wedged
+    if (this.near(x, z).some((s) => s.y1 > p.y + STEP && s.y0 < p.y + TALL && inside(s, x, z, RADIUS - 0.08))) return false; // wedged
     p.x = x; p.z = z; if (g > p.y) p.y = g; return true; // climb as we go, so fast runs keep up with stairs
   }
 }

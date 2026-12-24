@@ -11,6 +11,7 @@ export default {
   sun: [42, 32], sunColor: '#ffe6c2', sunI: 4.8, exposure: 0.6, shadowR: 78, shadowC: [0, 26],
   sky: { zenith: '#2f6bb2', fog: '#bccbd8', fogSun: '#ffe2ba', bounce: '#6d7c78', clouds: 0.4, cloudDark: '#9aa8ba' },
   haze: 0.00017, hazeK: 0.0012, hazeY: -200, spawn: [0, 58, 0],
+  models: ['fern_02', 'street_lamp_01'],
   relics: [
     { at: [8.3, 47, -4], clue: 'Begin on the lower terrace and look along the railing on your right as you face the statue.', title: 'Built in nine years', text: 'Work began in 1922 and the statue opened in 1931. Paul Landowski sculpted it and engineer Heitor da Silva Costa built it: 30 m tall on an 8 m pedestal, with arms 28 m wide.' },
     { at: [-7.6, 9, 0], clue: 'Climb to the upper terrace. The second one sits beside the pedestal.', title: 'A mosaic with secrets', text: 'Millions of small soapstone tiles cover the concrete. Volunteers glued them onto cloth by hand, and some wrote names and wishes on the backs before they were set.' },
@@ -67,10 +68,10 @@ export default {
     w.box(base, 17.5, 9, 36, 0, -9, 3.5); w.box(pave, 17.9, 0.25, 36.4, 0, -0.2, 3.5, 0, false);
     w.box(base, 20, 7, 38, 0, LOW - 7, 45); w.box(pave, 20.4, 0.25, 38.4, 0, LOW - 0.2, 45, 0, false);
     w.stairs(pave, 8, 0.25, 0.42, 18, 0, LOW, 21.5 + 18 * 0.42);
-    const rail = (x0, z0, x1, z1, y) => { const l = hypot(x1 - x0, z1 - z0), r = Math.atan2(-(z1 - z0), x1 - x0); w.at((x0 + x1) / 2, y, (z0 + z1) / 2, r, () => { w.box(base, l, 0.55, 0.4, 0, 0, 0, 0, false); w.box(base, l, 0.16, 0.5, 0, 1.0, 0, 0, false); w.solid(l, 1.15, 0.4, 0, 0, 0); for (let q = -l / 2 + 0.3; q < l / 2; q += 0.6) w.cyl(base, 0.09, 0.13, 0.5, q, 0.53, 0, 8, false); for (let q = -l / 2; q <= l / 2 + 0.01; q += l / Math.round(l / 6)) w.box(base, 0.6, 1.3, 0.6, q, 0, 0, 0, false); }); };
+    const rail = (x0, z0, x1, z1, y) => { const l = hypot(x1 - x0, z1 - z0), r = Math.atan2(-(z1 - z0), x1 - x0); w.at((x0 + x1) / 2, y, (z0 + z1) / 2, r, () => { w.box(base, l, 0.55, 0.4, 0, 0, 0, 0, false); w.box(base, l, 0.16, 0.5, 0, 1.0, 0, 0, false); w.solid(l, 1.15, 0.4, 0, 0, 0); for (let q = -l / 2 + 0.3; q < l / 2; q += 0.6) w.cyl(base, 0.09, 0.13, 0.5, q, 0.53, 0, 8, false); for (let q = -l / 2; q <= l / 2 + 0.01; q += l / Math.round(l / 6)) w.box(base, 0.6, 1.3, 0.6, q, 0, 0); }); };
     rail(-8.4, -14.2, 8.4, -14.2, 0); for (const s of [-1, 1]) { rail(s * 8.4, -14.2, s * 8.4, 21.2, 0); rail(s * 4.4, 21.2, s * 8.4, 21.2, 0); rail(s * 9.7, 26.5, s * 9.7, 63.7, LOW); w.box(base, 0.5, 5.5, 7.6, s * 4.25, LOW, 25.3); }
     rail(-9.7, 63.7, 9.7, 63.7, LOW);
-    for (const s of [-1, 1]) for (const z of [32, 44, 56]) w.at(s * 8.9, LOW, z, 0, () => { w.cyl(iron, 0.05, 0.08, 3.6, 0, 0, 0, 8, false); w.add(new THREE.MeshStandardMaterial({ color: '#f3ead8', roughness: 0.4 }), new THREE.SphereGeometry(0.2, 14, 10), 0, 3.7, 0); });
+    for (const s of [-1, 1]) for (const z of [32, 44, 56]) w.at(s * 8.9, LOW, z, 0, () => { const lamp = w.models.street_lamp_01?.[0]; if (lamp) { w.round(0.12, 3.6, 0, 0, 0); w.copies(lamp, [{ x: s * 8.9, y: LOW, z, s: 1, ry: s > 0 ? PI / 2 : -PI / 2 }]); return; } w.cyl(iron, 0.05, 0.08, 3.6, 0, 0, 0, 8); w.add(new THREE.MeshStandardMaterial({ color: '#f3ead8', roughness: 0.4 }), new THREE.SphereGeometry(0.2, 14, 10), 0, 3.7, 0); });
     for (const s of [-1, 1]) for (const z of [36, 50]) { w.box(base, 0.6, 0.45, 2.2, s * 6.8, LOW, z); w.box(pave, 0.8, 0.1, 2.6, s * 6.8, LOW + 0.45, z, 0, false); }
 
     // --- pedestal ---
@@ -122,6 +123,7 @@ export default {
     w.trees('jungle', w.scatter(1500, 170, slope, [0.55, 1.0], 14), { solid: false, cards: 60 });
     w.trees('jungle', w.scatter(4200, 620, slope, [1, 1.7], 150), { solid: false, cards: 14 });
     w.trees('bush', w.scatter(500, 90, (x, z) => max(abs(x) - 11, z > 0 ? z - 66 : -z - 18) > 1, [0.7, 1.7], 10), { solid: false, cards: 26 });
+    w.plants('fern_02', w.scatter(150, 74, (x, z) => { const e = max(abs(x) - 11, z > 0 ? z - 66 : -z - 18); return e > 0.4 && e < 9; }, [1, 1.8]), '#b9c98e');
     clouds(w, 26, (q) => { const a = q() * 2 * PI, r = 420 + q() * 900; return [cos(a) * r, -260 + q() * 90, sin(a) * r, 110 + q() * 160]; }, 0.4);
     w.allowed = (x, z) => abs(x) < 9.6 && z > -14 && z < 63.6;
   },

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { surface } from '../shading.js';
+import { ROCKS } from '../models.js';
 import { fbm, noise, hash, smooth, lerp } from '../world.js';
 
 const { cos, sin, PI, hypot, abs, atan2 } = Math, A = 94, B = 78, N = 80;
@@ -18,6 +19,7 @@ export default {
   sun: [292, 23], sunColor: '#ffcb94', sunI: 5, exposure: 0.62, shadowR: 140, shadowC: [0, 0],
   sky: { zenith: '#4a78b4', fog: '#d8c6b0', fogSun: '#ffc88f', bounce: '#8a7354', clouds: 0.46, cloudLit: '#ffeedb', cloudDark: '#a79fa8' },
   haze: 0.0016, spawn: [-128, 50, -1.2],
+  models: [...ROCKS, 'shrub_03'],
   relics: [
     { at: [73, -26.5], clue: 'Circle the building. This one rests in the ground-floor corridor on the far, eastern side.', title: 'A hundred days of games', text: 'Emperor Titus opened the arena in AD 80 with 100 days of spectacles. It held at least 50,000 people, and numbered arches told each of them which way to enter.' },
     { at: [18, 3.4, -6], clue: 'Reach the arena floor, find the stairs and go down into the maze beneath it.', title: 'The machinery below', text: 'This maze is the hypogeum. Gladiators and animals waited here in the dark until crews turned capstans that raised lifts and trapdoors into the arena.' },
@@ -55,15 +57,15 @@ export default {
           ringAt(i, 0, y, () => {
             w.wall(trav, L, h, 2.5, [{ x: 0, w: 4.25, y0: s ? 1.1 : 0, h: s ? 5.1 : 5 }], 0, 0, -1.25);
             w.wall(trim, 5.3, 8.1, 0.25, [{ x: 0, w: 4.3, y0: s ? 1.15 : 0, h: s ? 5.05 : 5 }], 0, 0, 0.05, 0, false); // archivolt
-            w.cyl(trim, 0.48, 0.56, h - 2, -len / 2, 0.7, 0.12, 14, !s); w.box(trim, 1.6, 0.7, 0.9, -len / 2, 0, 0.2, 0, false); w.box(trim, 1.4, 0.45, 0.85, -len / 2, h - 1.75, 0.2, 0, false);
-            w.box(trim, L, 0.9, 0.7, 0, h - 1.3, 0.1, 0, false); w.box(trim, L + 0.1, 0.4, 1.5, 0, h - 0.4, 0.15, 0, false);
+            w.cyl(trim, 0.48, 0.56, h - 2, -len / 2, 0.7, 0.12, 14); w.box(trim, 1.6, 0.7, 0.9, -len / 2, 0, 0.2); w.box(trim, 1.4, 0.45, 0.85, -len / 2, h - 1.75, 0.2);
+            w.box(trim, L, 0.9, 0.7, 0, h - 1.3, 0.1); w.box(trim, L + 0.1, 0.4, 1.5, 0, h - 0.4, 0.15);
             if (s) w.box(trim, 4.3, 1.1, 0.5, 0, 0, -0.7, 0, false);
           });
           y += h;
-          w.at(0, 0, 0, 0, () => ringAt(i, 4.2, y - 1.1, () => w.box(dim, L * 0.98, 0.8, 6.4, 0, 0, 0, 0, false)));
+          w.at(0, 0, 0, 0, () => ringAt(i, 4.2, y - 1.1, () => w.box(dim, L * 0.98, 0.8, 6.4, 0, 0, 0)));
         });
         ringAt(i, 0, y, () => { // attic
-          w.wall(trav, L, 14, 2.2, i % 2 ? [{ x: 0, w: 1.5, y0: 3.2, h: 2.1, type: 'flat' }] : [], 0, 0, -1.25, 0, false);
+          w.wall(trav, L, 14, 2.2, i % 2 ? [{ x: 0, w: 1.5, y0: 3.2, h: 2.1, type: 'flat' }] : [], 0, 0, -1.25);
           w.box(trim, 1.15, 11.6, 0.3, -len / 2, 0.6, 0, 0, false); w.box(trim, L, 0.8, 1.3, 0, 12.9, 0.05, 0, false); w.box(trim, L, 0.5, 0.35, 0, 0, 0.05, 0, false);
           for (const x of [-2, 0, 2]) w.box(trim, 0.6, 0.8, 0.85, x, 8.6, 0.25, 0, false);
           if (!(i % 2)) w.box(trim, 1.7, 1.7, 0.12, 0, 3.6, -0.12, 0, false);
@@ -76,12 +78,12 @@ export default {
         w.box(trim, S, 0.55, 2.9, 0, h - 0.6, 0, 0, false); w.box(trim, 1.1, h - 0.7, 0.35, -S / 2, 0, 1.25, 0, false);
       }));
       const ruin = noise(i * 0.31, 4) * 0.7 + hash(i, 5) * 0.3;
-      if (north(i)) ringAt(i, 8, 21.5, () => w.wall(brick, S, 11 + ruin * 5, 1.8, [{ x: 0, w: 2, y0: 2.2, h: 2.6 }], 0, 0, 0, 0, false));
-      else if (ruin > 0.35) ringAt(i, 8, 21.5, () => w.box(brick, S * (0.5 + hash(i, 6) * 0.5), ruin * 3.6, 1.6, 0, 0, 0, 0, false));
+      if (north(i)) ringAt(i, 8, 21.5, () => w.wall(brick, S, 11 + ruin * 5, 1.8, [{ x: 0, w: 2, y0: 2.2, h: 2.6 }], 0, 0, 0));
+      else if (ruin > 0.35) ringAt(i, 8, 21.5, () => w.box(brick, S * (0.5 + hash(i, 6) * 0.5), ruin * 3.6, 1.6, 0, 0, 0));
       if (!gate(i)) { // radial vaults behind the corridor
         ringAt(i, 14.5, 0, () => { w.wall(brick, L * scale(i, 14.5) * 1.05, 21, 1.4, [{ x: 0, w: 3, y0: 0.5, h: 4.4 }, { x: 0, w: 2.6, y0: 11.4, h: 4.2 }], 0, 0, 0); w.box(dim, 4, 21, 0.3, 0, 0, -0.9, 0, false); });
       }
-      ringAt(i, 11.2, 9.4, () => w.box(dim, L * scale(i, 10), 0.8, 6, 0, 0, 0, 0, false));
+      ringAt(i, 11.2, 9.4, () => w.box(dim, L * scale(i, 10), 0.8, 6, 0, 0, 0));
 
       // seating: 36 rows, continuous and climbable, worn away with age
       if (!gate(i)) for (let r = 0; r < 36; r++) {
@@ -89,23 +91,23 @@ export default {
         const wd = L * scale(i, d) * 1.02, brk = hash(i, r, 3) > 0.9 ? 0.1 : 0;
         ringAt(i, d, 0, () => w.box(noise(i * 0.4, r * 0.3) > 0.42 ? seat : brick, wd, y - brk, 1.06, 0, 0, 0));
       }
-      if (!gate(i)) ringAt(i, 50.1, 0, () => { w.box(trim, L * scale(i, 50) * 1.03, 4.2, 0.9, 0, 0, 0); w.box(trim, L * scale(i, 50) * 1.03, 0.3, 1.2, 0, 4.2, 0, 0, false); });
-      else for (const y of [10.5]) ringAt(i, 14.8, y, () => w.box(brick, L * scale(i, 14) * 1.02, 4, 1.4, 0, 0, 0, 0, false));
+      if (!gate(i)) ringAt(i, 50, 0, () => { w.box(trim, L * scale(i, 50) * 1.03, 4.2, 1.1, 0, 0, 0); w.box(trim, L * scale(i, 50) * 1.03, 0.3, 1.2, 0, 4.2, 0, 0, false); });
+      else for (const y of [10.5]) ringAt(i, 14.8, y, () => w.box(brick, L * scale(i, 14) * 1.02, 4, 1.4, 0, 0, 0));
       // retaining face down to the hypogeum
-      ringAt(i, 53.6, -6.2, () => w.box(brick, L * scale(i, 53.6) * 1.06, 6.15, 0.7, 0, 0, 0, 0, false));
+      ringAt(i, 53.6, -6.2, () => { const l = L * scale(i, 53.6); w.box(brick, l * 1.06, 6.15, 0.7, 0, 0, 0, 0, false); w.solid(l * 1.35, 6.15, 0.7, 0, 0, 0); }); // colliders overlap well, or a body at the seam slides along instead of out
       ringAt(i, 52.2, -0.5, () => w.box(sand, L * scale(i, 52) * 1.04, 0.5, 3.5, 0, 0, 0, 0, false));
     }
     // buttress where the outer ring breaks off
-    for (const [i, s] of [[37, 1], [75, -1]]) ringAt(i, 1.2, 0, () => { const r = [[-3.4 * s, 0], [3.6 * s, 0], [3.6 * s, 42], [2 * s, 42], [-3.4 * s, 9]]; w.ext(brick, r, 2.3, 0, 0, 0); w.solid(7, 10, 2.3, 0, 0, 0); });
+    for (const [i, s] of [[37, 1], [75, -1]]) ringAt(i, 1.2, 0, () => { const r = [[-3.4 * s, 0], [3.6 * s, 0], [3.6 * s, 42], [2 * s, 42], [-3.4 * s, 9]]; w.ext(brick, r, 2.3, 0, 0, 0); w.solid(7, 9, 2.3, 0.1 * s, 0, 0); for (let q = 0; q < 6; q++) w.solid(7 - q * 0.9, 5.5, 2.3, s * (0.1 + q * 0.45), 9 + q * 5.5, 0); });
 
     // --- arena floor and the maze under it ---
     const ea = (d) => [A - d, B - d], [fa, fb] = ea(53.4);
     const deck = []; const t0 = Math.acos(DECK / fa); for (let i = 0; i <= 40; i++) { const t = t0 + (i / 40) * (2 * PI - 2 * t0); deck.push(new THREE.Vector2(fa * cos(t), fb * sin(t))); }
     const g = new THREE.ExtrudeGeometry(new THREE.Shape(deck), { depth: 0.5, bevelEnabled: false }); g.rotateX(PI / 2); w.add(sand, g, 0, 0, 0);
-    w.box(sand, 58, 0.45, 3.4, DECK + 29 - 0.2, -0.45, 0, 0, false);
+    w.box(sand, 58, 0.45, 3.4, DECK + 29 - 0.2, -0.45, 0);
     for (const s of [-1, 1]) for (let x = DECK + 1; x < 41; x += 1) if (s > 0 || true) w.box(trim, 0.09, 1, 0.09, x, 0, s * 1.6, 0, false);
     for (const s of [-1, 1]) { w.box(trim, 54, 0.08, 0.1, DECK + 27, 1, s * 1.6, 0, false); w.solid(54, 1, 0.1, DECK + 27, 0, s * 1.6); }
-    w.floors.push((x, z) => { const d = inset(x, z); return (d > 49 && d < 54) || (d >= 54 && (x < DECK || abs(z) < 1.7)) ? 0 : -99; });
+    w.floors.push((x, z) => { const d = inset(x, z); return (d > 49 && d < 54.2) || (d >= 54.2 && (x < DECK || abs(z) < 1.7)) ? 0 : -99; });
     w.wall(brick, 44, 5.5, 0.8, [-16, -9, 9, 16].map((x) => ({ x, w: 2.6, y0: 0, h: 2.6 })), DECK, -6, 0, PI / 2);
     for (const z of [5.4, 11.5, 14.6, 17.6]) for (const s of [-1, 1]) {
       const l = 37 * Math.sqrt(1 - (z / fb) ** 2), x0 = s > 0 && z < 12 ? -2 : DECK + 1, wd = l - 2 - x0, doors = []; for (let x = -wd / 2 + 3; x < wd / 2 - 2; x += 5.2) doors.push({ x, w: 1.9, y0: 0, h: 2.1 });
@@ -135,7 +137,8 @@ export default {
     const open = (x, z) => inset(x, z) < -22 && !(x < -80 && z > -10 && z < 90) && hypot(x + 58, z - 128) > 22;
     w.trees('umbrella', w.scatter(46, 205, open, [0.95, 1.45], 112), { cards: 220 });
     w.trees('cypress', w.scatter(60, 215, open, [1.6, 2.4], 115)); w.trees('broad', w.scatter(170, 420, (x, z) => hypot(x, z) > 170, [1.2, 2.2], 170), { solid: false, cards: 60 });
-    w.rocks(seat, w.scatter(90, 150, (x, z) => { const d = inset(x, z); return d < -4 && d > -45 && !(x < -90 && z > 30 && z < 70); }, [0.2, 0.9]), 3);
+    w.rocks(seat, w.scatter(90, 150, (x, z) => { const d = inset(x, z); return d < -4 && d > -45 && !(x < -90 && z > 30 && z < 70); }, [0.2, 0.9]), 3, '#a8947a');
+    w.plants('shrub_03', w.scatter(170, 125, (x, z) => { const d = inset(x, z); return d < -1.5 && d > -30 && noise(x * 0.2, z * 0.2) > 0.55 && !(x < -86 && z > 18 && z < 82); }, [0.9, 1.6]));
     w.allowed = (x, z) => hypot(x, z) < 152;
   },
 };

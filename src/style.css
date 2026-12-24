@@ -55,3 +55,8 @@ h1 { font: 700 clamp(2.4rem, 5.4vw, 4.6rem)/0.95 var(--cond); letter-spacing: -0
 #load { position: fixed; inset: 0; background: var(--paper); display: grid; place-content: center; font: 700 clamp(2rem, 5vw, 4rem)/1 var(--cond); }
 @media (max-width: 900px) { #passport { grid-template-columns: repeat(2, 1fr); } #passport li + li { border-left: 0; } #passport button { min-height: 100px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.finds { display: flex; gap: 4px; margin: 6px 0 0 -4px; } .finds img { width: 44px; height: 44px; } .finds img:not([src]) { visibility: hidden; }
+#relic { display: block; width: calc(100% + 48px); height: 230px; margin: -22px -24px 16px; border-radius: 10px 10px 0 0; background: #d3dbd5; cursor: grab; touch-action: none; } #relic:active { cursor: grabbing; }
+#pause #quality { padding: 6px 0; min-width: 0; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+#passport button { min-height: 180px; } .stamp { width: 68px; height: 68px; right: 10px; bottom: 56px; font-size: 0.7rem; } .stamp + .finds { margin-top: auto; }
+@media (max-width: 900px) { #passport button { min-height: 150px; } }

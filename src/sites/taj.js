@@ -63,7 +63,7 @@ export default {
     const pishtaq = (m, inner, wd, h, o, s, depth, band) => {
       w.wall(m, wd, h, depth, [{ x: 0, w: o, y0: 0, h: s, type: 'point' }], 0, 0, -depth / 2 + 0.9);
       const z = 0.95; frame(m, wd, h, 0.5, 0, 0, z + 0.06); frame(band, wd - 1.4, h - 0.8, 1.05, 0, 0, z); frame(m, o + 1.3, s + archTop(o) + 1.4, 0.3, 0, 0, z + 0.04);
-      for (const q of [-1, 1]) { w.cyl(m, 0.42, 0.5, h + 1.6, q * wd / 2, 0, 0.7, 8, false); onion(0.55, 1.5, q * wd / 2, h + 1.6, 0.7, dome, 12); w.add(vine, new THREE.CircleGeometry(o * 0.1, 24), q * o * 0.36, s + archTop(o) * 0.93, z + 0.02); }
+      for (const q of [-1, 1]) { w.cyl(m, 0.42, 0.5, h + 1.6, q * wd / 2, 0, 0.7, 8); onion(0.55, 1.5, q * wd / 2, h + 1.6, 0.7, dome, 12); w.add(vine, new THREE.CircleGeometry(o * 0.1, 24), q * o * 0.36, s + archTop(o) * 0.93, z + 0.02); }
       w.box(m, wd + 0.6, 0.45, depth * 0.35, 0, h, 0.4 - depth * 0.1, 0, false);
       w.wall(inner, o + 0.4, s + archTop(o) + 0.4, 0.8, [{ x: 0, w: o * 0.3, y0: 0, h: s * 0.36, type: 'point' }, { x: 0, w: o * 0.3, y0: s * 0.72, h: s * 0.3, type: 'point' }], 0, 0, -depth + 1.2);
       w.box(dark, o * 0.34, s * 0.5, 0.1, 0, s * 0.68, -depth + 0.7, 0, false);
@@ -73,7 +73,7 @@ export default {
     w.box(pave, 292, 1.2, 116, 0, 0, 2); w.stairs(pave, 60, 0.3, 0.45, 4, 0, 0, 61.8);
     w.at(0, 1.2, 0, 0, () => {
       w.box(marble, 95, 5.5, 95, 0, 0, 0);
-      w.box(marble, 96, 0.5, 96, 0, 0, 0, 0, false); w.box(marble, 95.8, 0.35, 95.8, 0, 5.0, 0, 0, false);
+      w.box(marble, 96, 0.5, 96, 0, 0, 0, 0, false); w.box(marble, 95.8, 0.35, 95.8, 0, 5.0, 0);
       w.stairs(marble, 9, 0.275, 0.36, 20, 0, 0, 47.5 + 7.2);
       for (let k = 0; k < 4; k++) w.at(0, 0, 0, k * Math.PI / 2, () => { // blind arcade
         for (let i = -7; i <= 7; i++) if (k || Math.abs(i) > 0) { const x = i * 6; frame(shade, 4.6, 4, 0.14, x, 0.6, 47.5); }
@@ -90,7 +90,7 @@ export default {
         for (const s of [-1, 1]) w.box(marble, 10, 1.1, 0.5, s * 15, 25.4, 28.4, 0, false);
         w.at(24.25, 25.4, 24.25, Math.PI / 4, () => w.box(marble, 12, 1.1, 0.5, 0, 0, -0.1, 0, false));
         chhatri(3.7, 5.2, 15.2, 25.5, 15.2);
-        for (const [x, z] of [[20, 28.5], [28.5, 20]]) { w.cyl(marble, 0.42, 0.5, 28, x, 0, z, 8, false); onion(0.55, 1.5, x, 28, z, dome, 12); }
+        for (const [x, z] of [[20, 28.5], [28.5, 20]]) { w.cyl(marble, 0.42, 0.5, 28, x, 0, z, 8); onion(0.55, 1.5, x, 28, z, dome, 12); }
         // solid mass behind the façades leaves a corridor on each axis
         if (k) w.box(dark, 3.9, 9, 0.4, 0, 0, 20.8);
         w.box(shade, 15, 25.4, 12.4, 9.6, 0, 15.2); w.box(shade, 7, 25.4, 8, 20, 0, 5);

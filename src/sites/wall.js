@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { surface } from '../shading.js';
+import { ROCKS } from '../models.js';
 import { fbm, noise, smooth, lerp } from '../world.js';
 import { ridged } from '../noise.js';
 
@@ -16,6 +17,7 @@ export default {
   sun: [32, 21], sunColor: '#ffc58a', sunI: 5, exposure: 0.62, shadowR: 215, shadowC: [0, 0],
   sky: { zenith: '#4c76ab', fog: '#c9c3bd', fogSun: '#ffc78c', bounce: '#6a5a3e', clouds: 0.5, cloudLit: '#fff0dc', cloudDark: '#9a9cab' },
   haze: 0.0019, hazeK: 0.013, hazeY: 45, spawn: [-196, mid(-196), -Math.PI / 2],
+  models: [...ROCKS, 'shrub_03', 'shrub_04'],
   relics: [
     { at: [-88, mid(-88) + 2.9, raw(-88)], clue: 'Follow the wall uphill and look in the corners of the second watchtower.', title: 'Longer than you think', text: 'A 2012 survey measured every wall, trench and natural barrier from all dynasties. The total came to 21,196 km, more than half the distance around the Earth.' },
     { at: [34, mid(34) + 1.8, raw(34)], clue: 'Between the third and fourth towers, search along the low inner parapet.', title: 'Held together with rice', text: 'Ming builders mixed sticky rice soup into their lime mortar. The starch made it tougher and more water-resistant, and much of it still holds today.' },
@@ -46,9 +48,9 @@ export default {
       const y = top(x), r = yaw(x), l = (len / cos(r)) * 1.03;
       w.at(x, 0, mid(x), r, () => {
         w.box(brick, l, 8.4, 6, 0, y - 8.4, 0, 0, walk);
-        w.box(stone, l, 6, 6.7, 0, y - 11.4, 0, 0, false);
+        w.box(stone, l, 6, 6.5, 0, y - 11.4, 0, 0, false);
         if (inTower(x)) return;
-        w.box(brick, l, 0.95, 0.5, 0, y - 0.05, 2.72, 0, walk); w.box(brick, l, 0.85, 0.5, 0, y - 0.05, -2.72, 0, walk);
+        w.box(brick, l, 0.95, 0.5, 0, y - 0.05, 2.72, 0, walk); w.box(brick, l, 0.85, 0.5, 0, y - 0.05, -2.72, 0, false); if (walk) w.solid(l, 2.05, 0.66, 0, y - 0.05, -2.725); // the gaps between merlons are narrower than a person
         w.box(stone, l, 0.12, 0.62, 0, y + 0.9, 2.72, 0, false); w.box(stone, l, 0.16, 6.3, 0, y - 0.55, 0, 0, false);
       });
     };
@@ -56,12 +58,12 @@ export default {
     for (let x = 210; x < 1100; x += 3) for (const s of [-1, 1]) slice(s * (x + 1.5), 3, false);
     for (let x = -1000; x < 1000; x += 2.3) if (!inTower(x)) w.at(x, 0, mid(x), yaw(x), () => {
       const y = Math.min(top(x - 0.7), top(x + 0.7));
-      w.box(brick, 1.55, 1.95, 0.5, 0, y - 0.1, -2.725); w.box(stone, 1.7, 0.12, 0.64, 0, y + 1.85, -2.725, 0, false);
+      w.box(brick, 1.55, 1.95, 0.5, 0, y - 0.1, -2.725, 0, false); if (abs(x) < 210) w.solid(1.7, 2.07, 0.66, 0, y - 0.1, -2.725); w.box(stone, 1.7, 0.12, 0.64, 0, y + 1.85, -2.725, 0, false);
     });
 
     const tower = (t, hut) => w.at(t, top(t), mid(t), yaw(t), () => {
       const win = [-3.1, 0, 3.1].map((x) => ({ x, w: 1.05, y0: 1.1, h: 1.1 }));
-      w.box(stone, 11, 9, 11, 0, -13, 0, 0, false); w.box(brick, 10.6, 5, 10.6, 0, -4.95, 0);
+      w.box(stone, 11, 9, 11, 0, -13, 0); w.box(brick, 10.6, 5, 10.6, 0, -4.95, 0);
       for (const s of [-1, 1]) {
         w.wall(brick, 10.6, 5, 1.3, win, 0, 0, s * 4.65, 0);
         w.wall(brick, 8, 5, 1.3, [{ x: 0, w: 1.9, y0: 0, h: 1.9 }, { x: -2.9, w: 0.95, y0: 1.1, h: 1.1 }, { x: 2.9, w: 0.95, y0: 1.1, h: 1.1 }], s * 4.65, 0, 0, Math.PI / 2);
@@ -88,7 +90,12 @@ export default {
     const wide = w.scatter(15000, 900, (x, z) => abs(across(x, z)) > 14 && noise(x * 0.02, z * 0.02) > 0.12, [1.1, 2], 150); wide.forEach((t) => { t.c = autumn[Math.floor(w.R() * 7)]; });
     w.trees('broad', wide, { solid: false, cards: 16 });
     w.trees('bush', w.scatter(1600, 230, (x, z) => abs(across(x, z)) > 4.6 && abs(across(x, z)) < 22 && !TOWERS.some((t) => Math.hypot(x - t, z - mid(t)) < 8), [0.6, 1.5]).map((t) => ({ ...t, c: autumn[Math.floor(w.R() * 7)] })), { solid: false, cards: 20 });
-    w.rocks(surface({ pat: 'rock', a: '#5b5348', b: '#a1957f', size: 5, bump: 1.3 }), w.scatter(260, 240, (x, z) => abs(across(x, z)) > 6 && abs(across(x, z)) < 60, [0.5, 2.6]));
-    w.allowed = (x, z) => abs(x) < 202 && abs(across(x, z)) < 4.9;
+    w.rocks(surface({ pat: 'rock', a: '#5b5348', b: '#a1957f', size: 5, bump: 1.3 }), w.scatter(260, 240, (x, z) => abs(across(x, z)) > 6 && abs(across(x, z)) < 60, [0.5, 2.6]), 1, '#8a7e6c');
+    const low = w.scatter(520, 205, (x, z) => abs(across(x, z)) > 3.8 && abs(across(x, z)) < 13, [1.1, 2.2]); w.plants('shrub_03', low.slice(0, 280), '#d9b06a'); w.plants('shrub_04', low.slice(280), '#d0a868');
+    w.allowed = (x, z) => {
+      if (abs(x) > 202) return false;
+      for (const t of TOWERS) { const c = cos(yaw(t)), s = sin(yaw(t)), a = x - t, b = z - mid(t), l = abs(a * c - b * s), d = abs(a * s + b * c); if (l < 6.4 && d < 6.4) return d < (l < 4.1 ? 4.1 : 2.7); }
+      return abs(across(x, z)) < 2.9;
+    }; // no hopping the parapet: there is no way back up
   },
 };

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { surface } from '../shading.js';
+import { ROCKS } from '../models.js';
 import { fbm, noise, hash, smooth, sculpt, sd } from '../world.js';
 
 const { abs, PI, hypot, sin, cos, min, max } = Math, TIER = 24 / 9, BASE = 27.65, IN = 2.0;
@@ -8,6 +9,7 @@ export default {
   sun: [62, 40], sunColor: '#fff1d8', sunI: 5, exposure: 0.6, shadowR: 150, shadowC: [0, 0],
   sky: { zenith: '#2c6cb8', fog: '#c4d3dc', fogSun: '#fff0d8', bounce: '#7d8354', clouds: 0.52, cloudDark: '#94a3b5' },
   haze: 0.0012, spawn: [-12, 104, -0.12],
+  models: [...ROCKS, 'fern_02', 'shrub_04'],
   relics: [
     { at: [101, -18], clue: 'Facing the pyramid from the start, the Great Ball Court is to your right. Look beneath the stone ring on its near wall.', title: 'A game with stone rings', text: 'This is the largest ball court in ancient Mesoamerica. Players had to keep a solid rubber ball in the air, and could score through rings set about 6 m up.' },
     { at: [-66, 4], clue: 'Go left from the start and get lost among the hundreds of columns in front of the warriors\' temple.', title: 'A serpent made of shadow', text: 'Around each equinox, the late sun throws a zigzag shadow down the north stairway. It joins the stone head at the bottom, and a snake seems to slither to the ground.' },
@@ -41,7 +43,7 @@ export default {
       w.stairs(step, 7.6, 24 / 91, 24 / 91, 91, 0, 0, FOOT); w.box(step, 7.6, 24, 1, 0, 0, TOP - 0.45);
       for (const s of [-1, 1]) {
         w.ext(smoothStone, [[0, 0], [FOOT + 1.2, 0], [FOOT + 1.2, 0.7], [TOP - 0.2, 24.6], [0, 24.6]].map(([a, b]) => [-a, b]), 1.0, s * 4.3, 0, 0, PI / 2);
-        for (let i = 0; i < 24; i++) w.solid(1.0, i + 1.5, 1.02, s * 4.3, 0, FOOT + 0.4 - i);
+        w.slope(1.0, s * 4.3, 0, FOOT + 1.2, 0.7, TOP - 0.2, 24.6); w.solid(1.0, 24.6, 1, s * 4.3, 0, TOP - 0.7);
       }
     });
     w.at(0, 24, 0, 0, () => {
@@ -77,7 +79,7 @@ export default {
     // --- Temple of the Warriors and the thousand columns ---
     w.at(-100, 0, 6, PI / 2, () => {
       for (let i = 0; i < 4; i++) { w.box(lime, 40 - i * 3.4, 2.9, 34 - i * 3.4, 0, i * 2.9, 0); w.box(step, 40 - i * 3.4 + 0.5, 0.35, 34 - i * 3.4 + 0.5, 0, i * 2.9 + 2.5, 0, 0, false); w.box(smoothStone, 40.1 - i * 3.4, 0.9, 34.12 - i * 3.4, 0, i * 2.9 + 1.0, 0, 0, false); }
-      w.stairs(step, 7, 0.29, 0.29, 40, 0, 0, 11.9 + 11.6); for (const s of [-1, 1]) w.ext(smoothStone, [[-11.9, 0], [-24.2, 0], [-24.2, 0.6], [-11.9, 12.2]], 0.9, s * 3.95, 0, 0, PI / 2);
+      w.stairs(step, 7, 0.29, 0.29, 40, 0, 0, 11.9 + 11.6); for (const s of [-1, 1]) w.ext(smoothStone, [[-11.9, 0], [-24.2, 0], [-24.2, 0.6], [-11.9, 12.2]], 0.9, s * 3.95, 0, 0, PI / 2), w.slope(0.9, s * 3.95, 0, 24.2, 0.6, 11.9, 12.2);
       w.at(0, 11.6, -2, 0, () => { w.wall(lime, 21, 4.2, 1, [{ x: 0, w: 5, y0: 0, h: 2.9, type: 'flat' }], 0, 0, 7); for (const s of [-1, 1]) { w.box(lime, 1, 4.2, 14, s * 10, 0, 0); w.box(smoothStone, 0.9, 3.4, 0.9, s * 1.4, 0, 8.6); } w.box(lime, 21, 3.4, 1, 0, 0, -7); });
     });
     const col = (x, z, h, sq) => { if (sq) w.box(smoothStone, 0.85, h, 0.85, x, w.height(x, z) - 0.1, z); else w.cyl(smoothStone, 0.44, 0.47, h, x, w.height(x, z) - 0.1, z, 14); if (h > 2.7) w.box(step, 1.15, 0.4, 1.15, x, w.height(x, z) + h - 0.1, z, 0, false); };
@@ -85,7 +87,7 @@ export default {
     for (let i = 0; i < 16; i++) for (let j = 0; j < 7; j++) col(-64 - i * 3.7, 38 + j * 3.9, 1.6 + hash(i, j, 9) * 1.9, false);
 
     // small platform of Venus
-    w.at(42, 0, 70, 0.1, () => { w.box(lime, 13, 3.2, 13, 0, 0, 0); w.box(step, 14, 0.5, 14, 0, 2.9, 0, 0, false); for (let k = 0; k < 4; k++) w.at(0, 0, 0, k * PI / 2, () => { w.stairs(step, 4.4, 0.31, 0.33, 11, 0, 0, 6.5 + 3.63); for (const s of [-1, 1]) w.ext(smoothStone, [[-6.5, 0], [-10.5, 0], [-10.5, 0.4], [-6.8, 3.6], [-6.5, 3.6]], 0.6, s * 2.5, 0, 0, PI / 2); }); });
+    w.at(42, 0, 70, 0.1, () => { w.box(lime, 13, 3.2, 13, 0, 0, 0); w.box(step, 14, 0.5, 14, 0, 2.9, 0); for (let k = 0; k < 4; k++) w.at(0, 0, 0, k * PI / 2, () => { w.stairs(step, 4.4, 0.31, 0.33, 11, 0, 0, 6.5 + 3.63); for (const s of [-1, 1]) w.ext(smoothStone, [[-6.5, 0], [-10.5, 0], [-10.5, 0.4], [-6.8, 3.6], [-6.5, 3.6]], 0.6, s * 2.5, 0, 0, PI / 2), w.slope(0.6, s * 2.5, 0, 10.5, 0.4, 6.8, 3.6); }); });
 
     // --- forest edge ---
     const clear = (x, z) => ((x - 6) / 146) ** 2 + (z / 122) ** 2 > 1 && !(abs(x - 112) < 32 && abs(z + 8) < 70);
@@ -93,7 +95,9 @@ export default {
     w.trees('jungle', w.scatter(7500, 760, () => true, [1.1, 1.8], 200), { solid: false, cards: 26 });
     w.trees('bush', w.scatter(1500, 180, clear, [1, 2.4], 100), { solid: false, cards: 26 });
     w.trees('palm', w.scatter(46, 160, clear, [0.9, 1.25], 105)); w.trees('broad', [{ x: 62, z: 88, s: 1.5 }, { x: -44, z: 78, s: 1.7 }, { x: -58, z: 46, s: 1.4 }, { x: 40, z: -58, s: 1.6 }, { x: -40, z: -70, s: 1.8 }]);
-    w.rocks(lime, w.scatter(60, 130, (x, z) => max(abs(x), abs(z)) > 40 && !pathy(x, z), [0.12, 0.6]), 3);
+    w.rocks(lime, w.scatter(60, 130, (x, z) => max(abs(x), abs(z)) > 40 && !pathy(x, z), [0.12, 0.6]), 3, '#aba28c');
+    w.plants('fern_02', w.scatter(240, 170, (x, z) => ((x - 6) / 138) ** 2 + (z / 114) ** 2 > 1 && !(abs(x - 112) < 32 && abs(z + 8) < 70), [0.9, 1.7], 95), '#c4cf94');
+    w.plants('shrub_04', w.scatter(110, 120, (x, z) => max(abs(x), abs(z)) > 34 && !pathy(x, z) && noise(x * 0.15, z * 0.15) > 0.58, [1.2, 2]));
     w.allowed = (x, z) => ((x - 6) / 152) ** 2 + (z / 128) ** 2 < 1 || (abs(x - 112) < 32 && abs(z + 8) < 68);
   },
 };

@@ -276,9 +276,9 @@ export function makePipeline(renderer) {
     gl_FragColor.rgb = mix(vec3(l), gl_FragColor.rgb, 1.12) * uFade;
     gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898,78.233)))*43758.5453)-.5)/200.;
    }`, { tC: { value: mid.texture }, px, uFade: { value: 1 } }, true);
-  const v = new THREE.Vector2();
+  const v = new THREE.Vector2(), white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true;
   return {
-    fade: out.material.uniforms.uFade,
+    fade: out.material.uniforms.uFade, low: false, // low: no ambient occlusion, no bloom
     resize() {
       renderer.getDrawingBufferSize(v); const w = Math.max(2, v.x), h = Math.max(2, v.y);
       rt.setSize(w, h); mid.setSize(w, h); ao.setSize(w >> 1, h >> 1); bloom.setSize(w >> 1, h >> 1); px.value.set(2 / w, 2 / h);
@@ -287,9 +287,9 @@ export function makePipeline(renderer) {
       nf.value.set(cam.near, cam.far);
       const t = Math.tan(cam.fov * Math.PI / 360); aoQ.material.uniforms.uT.value.set(t * cam.aspect, t);
       renderer.setRenderTarget(rt); renderer.render(scene, cam);
-      renderer.setRenderTarget(ao); aoQ.render(renderer);
+      if (!this.low) { renderer.setRenderTarget(ao); aoQ.render(renderer); } mix.material.uniforms.tA.value = this.low ? white : ao.texture;
       renderer.setRenderTarget(mid); mix.render(renderer);
-      bloom.render(renderer, null, mid, 0, false);
+      if (!this.low) bloom.render(renderer, null, mid, 0, false);
       renderer.setRenderTarget(null); out.render(renderer);
     },
   };
